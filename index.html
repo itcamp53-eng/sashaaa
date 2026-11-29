@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<!-- Мета-тег для корректного отображения на мобильных устройствах -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Большое приключение Человечка 🎮</title>
+<style>
+    /* Базовые стили: убираем отступы, запрещаем выделение и скролл */
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        -webkit-user-select: none;
+        -moz-user-select: none;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: none;
+    }
+
+    html, body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        font-family: 'Arial Rounded MT Bold', 'Arial', sans-serif;
+        background: #87CEEB;
+    }
+
+    /* Основной контейнер игры */
+    #game-container {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        background: linear-gradient(180deg, #87CEEB 0%, #B0E0E6 100%);
+    }
+
+    /* Игровой холст */
+    #gameCanvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+    }
+
+    /* Верхняя панель с инструкцией и счётчиком */
+    #top-panel {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        right: 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        pointer-events: none;
+        z-index: 10;
+    }
+
+    #instruction {
+        background: rgba(255, 255, 255, 0.9);
+        padding: 8px 14px;
+        border-radius: 20px;
+        font-size: 14px;
+        font-weight: bold;
+        color: #333;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+    }
+
+    #score {
+        background: linear-gradient(135deg, #FFD700, #FFA500);
+        padding: 8px 16px;
+        border-radius: 20px;
+        font-size: 16px;
+        font-weight: bold;
+        color: #fff;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    }
+
+    /* Панель управления внизу экрана */
+    #controls {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        padding: 15px;
+        pointer-events: none;
+        z-index: 10;
+    }
+
+    /* Группа кнопок движения (влево/вправо) */
+    .move-buttons {
+        display: flex;
+        gap: 10px;
+        pointer-events: auto;
+    }
+
+    /* Стили кнопок управления */
+    .control-btn {
+        width: 72px;
+        height: 72px;
+        border-radius: 50%;
+        border: 4px solid rgba(255, 255, 255, 0.8);
+        background: rgba(255, 255, 255, 0.35);
+        color: #fff;
+        font-size: 32px;
+        font-weight: bold;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+        box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        transition: transform 0.1s, background 0.1s;
+    }
+
+    .control-btn:active, .control-btn.active {
+        transform: scale(0.92);
+        background: rgba(255, 255, 255, 0.6);
+    }
+
+    /* Кнопка прыжка — крупнее и ярче */
+    .jump-btn {
+        width: 90px;
+        height: 90px;
+        background: rgba(255, 100, 100, 0.5);
+        pointer-events: auto;
+    }
+
+    .jump-btn:active, .jump-btn.active {
+        background: rgba(255, 100, 100, 0.8);
+    }
+
+    /* Оверлей с сообщением (победа/поражение) */
+    #overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.6);
+        display: none;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        z-index: 20;
+    }
+
+    #overlay.show {
+        display: flex;
+    }
+
+    #message {
+        background: #fff;
+        padding: 30px 40px;
+        border-radius: 25px;
+        text-align: center;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        max-width: 90%;
+    }
+
+    #message h2 {
+        font-size: 28px;
+        margin-bottom: 15px;
+        color: #333;
+    }
+
+    #message p {
+        font-size: 16px;
+        color: #666;
+        margin-bottom: 20px;
+    }
+
+    #restart-btn {
+        padding: 14px 32px;
+        font-size: 18px;
+        font-weight: bold;
+        color: #fff;
+        background: linear-gradient(135deg, #4CAF50, #2E8B57);
+        border: none;
+        border-radius: 30px;
+        cursor: pointer;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        transition: transform 0.1s;
+    }
+
+    #restart-btn:active {
+        transform: scale(0.95);
+    }
+</style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- Игровой холст -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Верхняя панель: инструкция и счётчик монет -->
+    <div id="top-panel">
+        <div id="instruction">🎯 Собери 7 монет и дойди до флага</div>
+        <div id="score">⭐ 0 / 7</div>
+    </div>
+
+    <!-- Панель управления -->
+    <div id="controls">
+        <div class="move-buttons">
+            <button class="control-btn" id="btn-left">◀</button>
+            <button class="control-btn" id="btn-right">▶</button>
+        </div>
+        <button class="control-btn jump-btn" id="btn-jump">▲</button>
+    </div>
+
+    <!-- Оверлей с сообщением и кнопкой перезапуска -->
+    <div id="overlay">
+        <div id="message">
+            <h2 id="message-title">Уровень пройден!</h2>
+            <p id="message-text">Отличная работа!</p>
+            <button id="restart-btn">🔄 Играть снова</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// ============================================
+// 🎮 БОЛЬШОЕ ПРИКЛЮЧЕНИЕ ЧЕЛОВЕЧКА
+// ============================================
+// Длинный уровень с камерой, множеством платформ,
+// монетами и спрайтом-человечком с анимацией ходьбы.
+
+// Получаем элементы страницы
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score');
+const overlay = document.getElementById('overlay');
+const messageTitle = document.getElementById('message-title');
+const messageText = document.getElementById('message-text');
+const restartBtn = document.getElementById('restart-btn');
+
+// Кнопки управления
+const btnLeft = document.getElementById('btn-left');
+const btnRight = document.getElementById('btn-right');
+const btnJump = document.getElementById('btn-jump');
+
+// ============================================
+// 📐 ВИРТУАЛЬНЫЙ МИР И КАМЕРА
+// ============================================
+// Карта длинная: 2400 виртуальных пикселей в ширину.
+// Камера следует за игроком, показывая часть карты.
+const VIRTUAL_W = 800;   // Ширина видимой области
+const VIRTUAL_H = 500;   // Высота мира
+const LEVEL_W = 2400;    // Общая длина уровня
+
+const view = {
+    scale: 1,        // Масштаб виртуального мира к экрану
+    offsetX: 0,      // Смещение по X (центрирование)
+    offsetY: 0       // Смещение по Y (центрирование)
+};
+
+// Камера — следит за игроком по горизонтали
+const camera = {
+    x: 0
+};
+
+// Применяем трансформацию canvas: масштаб + смещение по центру экрана
+function applyViewTransform() {
+    ctx.setTransform(view.scale, 0, 0, view.scale, view.offsetX, view.offsetY);
+}
+
+// Сбрасываем трансформацию
+function resetTransform() {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+function resizeCanvas() {
+    // Canvas занимает весь экран в пикселях устройства
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    // Масштабируем так, чтобы видимая область (800x500) вписалась в экран
+    const scaleX = canvas.width / VIRTUAL_W;
+    const scaleY = canvas.height / VIRTUAL_H;
+    view.scale = Math.min(scaleX, scaleY);
+
+    // Центрируем видимую область на экране
+    view.offsetX = (canvas.width - VIRTUAL_W * view.scale) / 2;
+    view.offsetY = (canvas.height - VIRTUAL_H * view.scale) / 2;
+}
+
+// ============================================
+// 🎯 СОСТОЯНИЕ ИГРЫ
+// ============================================
+const state = {
+    running: true,
+    coinsCollected: 0,
+    totalCoins: 7,         // Всего 7 монет на уровне
+    gameOver: false,
+    won: false
+};
+
+// ============================================
+// 🦸 ГЕРОЙ-ЧЕЛОВЕЧЕК (игрок)
+// ============================================
+// hitbox (область столкновений) — прямоугольник 36x36.
+// Визуально человечек чуть выше, но физика работает по hitbox.
+const player = {
+    x: 50,
+    y: 100,
+    width: 36,
+    height: 36,
+    vx: 0,
+    vy: 0,
+    onGround: false,
+    facing: 1,           // 1 = вправо, -1 = влево
+    eyeBlink: 0,         // Анимация моргания
+    walkPhase: 0,        // Фаза анимации ходьбы
+    isMoving: false      // Двигается ли сейчас по горизонтали
+};
+
+// ============================================
+// ⚙️ ФИЗИКА (в виртуальных координатах)
+// ============================================
+const physics = {
+    gravity: 1800,       // Сила гравитации (px/с²)
+    moveSpeed: 260,      // Скорость движения (px/с)
+    jumpSpeed: -650,     // Сила прыжка (px/с)
+    friction: 0.85       // Трение при остановке
+};
+
+// ============================================
+// 🎮 УПРАВЛЕНИЕ
+// ============================================
+const input = {
+    left: false,
+    right: false,
+    jump: false,
+    jumpPressed: false
+};
+
+// Обработчики клавиатуры
+window.addEventListener('keydown', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = true;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = true;
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+        if (!input.jump) input.jumpPressed = true;
+        input.jump = true;
+        e.preventDefault();
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = false;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = false;
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+        input.jump = false;
+    }
+});
+
+// Функция-помощник для привязки кнопки
+function bindButton(btn, key) {
+    const activate = (e) => {
+        e.preventDefault();
+        if (key === 'jump' && !input.jump) input.jumpPressed = true;
+        input[key] = true;
+        btn.classList.add('active');
+    };
+    const deactivate = (e) => {
+        e.preventDefault();
+        input[key] = false;
+        btn.classList.remove('active');
+    };
+    // Поддержка и мыши, и касаний
+    btn.addEventListener('touchstart', activate, { passive: false });
+    btn.addEventListener('touchend', deactivate, { passive: false });
+    btn.addEventListener('touchcancel', deactivate, { passive: false });
+    btn.addEventListener('mousedown', activate);
+    btn.addEventListener('mouseup', deactivate);
+    btn.addEventListener('mouseleave', deactivate);
+}
+
+bindButton(btnLeft, 'left');
+bindButton(btnRight, 'right');
+bindButton(btnJump, 'jump');
+
+// Предотвращаем случайный скролл при касаниях
+document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+
+// ============================================
+// 🗺️ БОЛЬШОЙ УРОВЕНЬ: 13 ПЛАТФОРМ, 7 МОНЕТ
+// ============================================
+// Все прыжки выполнимы: ΔY ≤ 60 px, ΔX между краями ≤ 80 px
+let platforms = [];
+let coins = [];
+let flag = { x: 0, y: 0, width: 30, height: 60 };
+
+// Облака — раскиданы по всей длине карты
+let clouds = [];
+
+// Декоративные кусты и цветы (для красоты)
+let decorations = [];
+
+function buildLevel() {
+    // 13 платформ зигзагом на всю длину карты (2400 px)
+    platforms = [
+        // 1. Старт (левый нижний угол)
+        { x: 20,   y: 440, width: 180, height: 20 },
+        // 2. Подъём
+        { x: 240,  y: 380, width: 130, height: 20 },
+        // 3. Ещё выше
+        { x: 410,  y: 320, width: 130, height: 20 },
+        // 4. Спуск
+        { x: 580,  y: 380, width: 130, height: 20 },
+        // 5. Подъём
+        { x: 750,  y: 320, width: 130, height: 20 },
+        // 6. Ещё выше
+        { x: 920,  y: 260, width: 130, height: 20 },
+        // 7. Спуск
+        { x: 1090, y: 320, width: 130, height: 20 },
+        // 8. Ещё ниже
+        { x: 1260, y: 380, width: 130, height: 20 },
+        // 9. Подъём
+        { x: 1430, y: 320, width: 130, height: 20 },
+        // 10. Ещё выше
+        { x: 1600, y: 260, width: 130, height: 20 },
+        // 11. Спуск
+        { x: 1770, y: 320, width: 130, height: 20 },
+        // 12. Подъём
+        { x: 1940, y: 260, width: 130, height: 20 },
+        // 13. Финиш (правый верхний угол)
+        { x: 2150, y: 200, width: 200, height: 20 }
+    ];
+
+    // 7 монет — над разными платформами
+    coins = [
+        { x: 305,  y: 340, radius: 12, collected: false, bob: 0 },
+        { x: 475,  y: 280, radius: 12, collected: false, bob: Math.PI / 3 },
+        { x: 815,  y: 280, radius: 12, collected: false, bob: Math.PI * 2 / 3 },
+        { x: 1155, y: 280, radius: 12, collected: false, bob: Math.PI },
+        { x: 1495, y: 280, radius: 12, collected: false, bob: Math.PI * 4 / 3 },
+        { x: 1835, y: 280, radius: 12, collected: false, bob: Math.PI * 5 / 3 },
+        { x: 2005, y: 220, radius: 12, collected: false, bob: Math.PI * 2 }
+    ];
+
+    // Флаг — на финишной платформе (№13)
+    flag.x = 2280;
+    flag.y = 200 - flag.height;
+    flag.width = 30;
+    flag.height = 60;
+
+    // Облака по всей длине карты (для красоты)
+    clouds = [
+        { x: 120,  y: 80,  r: 25 },
+        { x: 440,  y: 50,  r: 30 },
+        { x: 780,  y: 90,  r: 22 },
+        { x: 1100, y: 60,  r: 28 },
+        { x: 1450, y: 100, r: 25 },
+        { x: 1800, y: 55,  r: 32 },
+        { x: 2150, y: 85,  r: 24 }
+    ];
+
+    // Декор: кустики и цветочки на платформах
+    decorations = [];
+    for (const p of platforms) {
+        // 1-2 кустика на каждой платформе
+        decorations.push({ x: p.x + 15, y: p.y, type: 'bush' });
+        if (p.width > 120) {
+            decorations.push({ x: p.x + p.width - 20, y: p.y, type: 'flower' });
+        }
+    }
+
+    // Стартовая позиция игрока — на первой платформе
+    player.x = 50;
+    player.y = platforms[0].y - player.height - 5;
+    player.vx = 0;
+    player.vy = 0;
+    player.onGround = false;
+    player.walkPhase = 0;
+
+    // Камера — в самом начале
+    camera.x = 0;
+}
+
+// ============================================
+// 🔄 ОБНОВЛЕНИЕ ИГРЫ (ФИЗИКА + ЛОГИКА + КАМЕРА)
+// ============================================
+function update(dt) {
+    if (!state.running || state.gameOver) return;
+
+    // --- Горизонтальное движение ---
+    if (input.left) {
+        player.vx = -physics.moveSpeed;
+        player.facing = -1;
+        player.isMoving = true;
+    } else if (input.right) {
+        player.vx = physics.moveSpeed;
+        player.facing = 1;
+        player.isMoving = true;
+    } else {
+        player.vx *= physics.friction;
+        if (Math.abs(player.vx) < 5) {
+            player.vx = 0;
+            player.isMoving = false;
+        }
+    }
+
+    // --- Прыжок ---
+    if (input.jumpPressed && player.onGround) {
+        player.vy = physics.jumpSpeed;
+        player.onGround = false;
+    }
+    input.jumpPressed = false;
+
+    // --- Гравитация ---
+    player.vy += physics.gravity * dt;
+
+    // --- Движение по X с проверкой коллизий ---
+    player.x += player.vx * dt;
+    // Границы длинного уровня
+    if (player.x < 0) player.x = 0;
+    if (player.x + player.width > LEVEL_W) player.x = LEVEL_W - player.width;
+
+    for (const p of platforms) {
+        if (isColliding(player, p)) {
+            if (player.vx > 0) player.x = p.x - player.width;
+            else if (player.vx < 0) player.x = p.x + p.width;
+            player.vx = 0;
+        }
+    }
+
+    // --- Движение по Y с проверкой коллизий ---
+    player.y += player.vy * dt;
+    player.onGround = false;
+
+    for (const p of platforms) {
+        if (isColliding(player, p)) {
+            if (player.vy > 0) {
+                player.y = p.y - player.height;
+                player.vy = 0;
+                player.onGround = true;
+            } else if (player.vy < 0) {
+                player.y = p.y + p.height;
+                player.vy = 0;
+            }
+        }
+    }
+
+    // --- Падение в пропасть ---
+    if (player.y > VIRTUAL_H + 100) {
+        gameOver(false);
+    }
+
+    // --- Сбор монет ---
+    for (const coin of coins) {
+        if (coin.collected) continue;
+        coin.bob += dt * 3;
+        const cx = coin.x;
+        const cy = coin.y + Math.sin(coin.bob) * 4;
+        const closestX = Math.max(player.x, Math.min(cx, player.x + player.width));
+        const closestY = Math.max(player.y, Math.min(cy, player.y + player.height));
+        const dx = cx - closestX;
+        const dy = cy - closestY;
+        if (dx * dx + dy * dy < coin.radius * coin.radius) {
+            coin.collected = true;
+            state.coinsCollected++;
+            updateScore();
+        }
+    }
+
+    // --- Проверка флага ---
+    if (isColliding(player, flag)) {
+        if (state.coinsCollected >= state.totalCoins) {
+            gameOver(true);
+        }
+    }
+
+    // --- Анимация моргания ---
+    player.eyeBlink += dt;
+
+    // --- Анимация ходьбы ---
+    if (player.isMoving && player.onGround) {
+        player.walkPhase += dt * 10;
+    } else if (player.onGround) {
+        player.walkPhase *= 0.85;
+        if (Math.abs(player.walkPhase) < 0.05) player.walkPhase = 0;
+    }
+
+    // --- Камера следует за игроком ---
+    const targetCamX = player.x + player.width / 2 - VIRTUAL_W / 2;
+    camera.x = Math.max(0, Math.min(targetCamX, LEVEL_W - VIRTUAL_W));
+}
+
+// Проверка пересечения двух прямоугольников (AABB)
+function isColliding(a, b) {
+    return a.x < b.x + b.width &&
+           a.x + a.width > b.x &&
+           a.y < b.y + b.height &&
+           a.y + a.height > b.y;
+}
+
+function updateScore() {
+    scoreEl.textContent = `⭐ ${state.coinsCollected} / ${state.totalCoins}`;
+}
+
+// ============================================
+// 🏁 ОКОНЧАНИЕ ИГРЫ
+// ============================================
+function gameOver(won) {
+    state.gameOver = true;
+    state.running = false;
+    state.won = won;
+
+    if (won) {
+        messageTitle.textContent = '🎉 Уровень пройден!';
+        messageText.textContent = 'Ты собрал все 7 монет и добрался до флага! Молодец!';
+    } else {
+        messageTitle.textContent = '😅 Упс! Попробуй снова';
+        messageText.textContent = 'Ты упал в пропасть. Не сдавайся!';
+    }
+    overlay.classList.add('show');
+}
+
+function restartGame() {
+    state.running = true;
+    state.gameOver = false;
+    state.won = false;
+    state.coinsCollected = 0;
+    updateScore();
+    overlay.classList.remove('show');
+    buildLevel();
+}
+
+restartBtn.addEventListener('click', restartGame);
+restartBtn.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    restartGame();
+}, { passive: false });
+
+// ============================================
+// 🎨 ОТРИСОВКА ИГРЫ
+// ============================================
+function draw() {
+    // Очищаем экран в пикселях устройства
+    resetTransform();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Фон — градиент неба на весь экран
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    bgGrad.addColorStop(0, '#87CEEB');
+    bgGrad.addColorStop(0.7, '#B0E0E6');
+    bgGrad.addColorStop(1, '#98D8C8');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Переходим в виртуальные координаты
+    applyViewTransform();
+
+    // Применяем смещение камеры — сдвигаем мир влево
+    ctx.translate(-camera.x, 0);
+
+    // "Пропасть" — тёмная полоса внизу
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+    ctx.fillRect(0, VIRTUAL_H - 20, LEVEL_W, 20);
+
+    // Облака (декор)
+    drawClouds();
+
+    // Платформы
+    for (const p of platforms) {
+        drawPlatform(p);
+    }
+
+    // Декор (кусты и цветы)
+    drawDecorations();
+
+    // Монеты
+    for (const coin of coins) {
+        if (!coin.collected) drawCoin(coin);
+    }
+
+    // Флаг
+    drawFlag();
+
+    // Герой-человечек
+    drawPlayer();
+}
+
+function drawClouds() {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+    for (const c of clouds) {
+        drawCloud(c.x, c.y, c.r);
+    }
+}
+
+function drawCloud(x, y, r) {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.arc(x + r * 0.8, y - r * 0.2, r * 0.8, 0, Math.PI * 2);
+    ctx.arc(x + r * 1.5, y, r * 0.9, 0, Math.PI * 2);
+    ctx.arc(x + r * 0.7, y + r * 0.3, r * 0.7, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+function drawPlatform(p) {
+    // Тень
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+    ctx.fillRect(p.x + 3, p.y + 4, p.width, p.height);
+
+    // Основа
+    ctx.fillStyle = '#8B4513';
+    ctx.fillRect(p.x, p.y, p.width, p.height);
+
+    // Трава сверху
+    ctx.fillStyle = '#4CAF50';
+    ctx.fillRect(p.x, p.y, p.width, Math.min(8, p.height * 0.4));
+
+    // Блик
+    ctx.fillStyle = '#7CFC00';
+    ctx.fillRect(p.x, p.y, p.width, 2);
+}
+
+// Декоративные элементы: кустики и цветочки
+function drawDecorations() {
+    for (const d of decorations) {
+        if (d.type === 'bush') {
+            // Зелёный кустик
+            ctx.fillStyle = '#2E8B57';
+            ctx.beginPath();
+            ctx.arc(d.x, d.y - 3, 5, 0, Math.PI * 2);
+            ctx.arc(d.x + 4, d.y - 2, 4, 0, Math.PI * 2);
+            ctx.arc(d.x - 4, d.y - 2, 4, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (d.type === 'flower') {
+            // Цветочек
+            ctx.fillStyle = '#FF69B4';
+            ctx.beginPath();
+            ctx.arc(d.x, d.y - 6, 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#FFD700';
+            ctx.beginPath();
+            ctx.arc(d.x, d.y - 6, 1.2, 0, Math.PI * 2);
+            ctx.fill();
+            // Стебелёк
+            ctx.strokeStyle = '#228B22';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(d.x, d.y - 3);
+            ctx.lineTo(d.x, d.y);
+            ctx.stroke();
+        }
+    }
+}
+
+function drawCoin(coin) {
+    const bobY = Math.sin(coin.bob) * 4;
+    const x = coin.x;
+    const y = coin.y + bobY;
+
+    // Сияние
+    ctx.fillStyle = 'rgba(255, 215, 0, 0.3)';
+    ctx.beginPath();
+    ctx.arc(x, y, coin.radius + 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Монета
+    ctx.fillStyle = '#FFD700';
+    ctx.beginPath();
+    ctx.arc(x, y, coin.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#B8860B';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Блик
+    ctx.fillStyle = '#FFF8DC';
+    ctx.beginPath();
+    ctx.arc(x - coin.radius * 0.3, y - coin.radius * 0.3, coin.radius * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Звёздочка
+    ctx.fillStyle = '#B8860B';
+    ctx.font = `bold ${coin.radius}px Arial`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('★', x, y + 1);
+}
+
+function drawFlag() {
+    const x = flag.x;
+    const y = flag.y;
+    const w = flag.width;
+    const h = flag.height;
+
+    // Палка
+    ctx.fillStyle = '#654321';
+    ctx.fillRect(x + w / 2 - 2, y, 4, h);
+
+    // Основание
+    ctx.fillStyle = '#333';
+    ctx.fillRect(x + w / 2 - 6, y + h - 4, 12, 4);
+
+    // Полотнище флага
+    const wave = Math.sin(Date.now() / 300) * 2;
+    ctx.fillStyle = '#32CD32';
+    ctx.beginPath();
+    ctx.moveTo(x + w / 2 + 2, y + 4);
+    ctx.lineTo(x + w + wave, y + 10);
+    ctx.lineTo(x + w + wave, y + 26);
+    ctx.lineTo(x + w / 2 + 2, y + 22);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = '#228B22';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Звёздочка на флаге
+    ctx.fillStyle = '#FFD700';
+    ctx.font = 'bold 12px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('★', x + w / 2 + 8 + wave / 2, y + 15);
+}
+
+// ============================================
+// 🧍 ОТРИСОВКА ЧЕЛОВЕЧКА
+// ============================================
+// Человечек состоит из: головы, тела, двух рук и двух ног.
+// При ходьбе руки и ноги качаются в противофазе.
+// При прыжке ноги поджаты, руки подняты.
+// Hitbox игрока (36x36) остаётся прежним — физика не меняется.
+function drawPlayer() {
+    const cx = player.x + player.width / 2;   // Центр по X
+    const bottom = player.y + player.height;  // Низ hitbox'а
+
+    // Тень под героем
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+    ctx.beginPath();
+    ctx.ellipse(cx, bottom + 2, player.width / 2, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Сохраняем контекст, чтобы зеркально отразить человечка,
+    // если он смотрит влево
+    ctx.save();
+    ctx.translate(cx, bottom);
+    if (player.facing === -1) ctx.scale(-1, 1);
+
+    // --- Параметры тела ---
+    const headRadius = 8;          // Радиус головы
+    const headY = -32;             // Центр головы (от низа)
+    const bodyTop = -24;           // Верх тела (шея)
+    const bodyBottom = -10;        // Низ тела (бёдра)
+    const bodyWidth = 12;          // Ширина тела
+    const legLength = 10;          // Длина ноги
+    const armLength = 10;          // Длина руки
+
+    // --- Углы конечностей ---
+    let legSwing = 0;
+    let armSwing = 0;
+
+    if (!player.onGround) {
+        // В прыжке — ноги поджаты, руки чуть подняты
+        legSwing = -0.5;
+        armSwing = -0.6;
+    } else if (Math.abs(player.walkPhase) > 0.05) {
+        // При ходьбе — синусоидальное качание
+        legSwing = Math.sin(player.walkPhase) * 0.7;
+        armSwing = -Math.sin(player.walkPhase) * 0.6;
+    }
+
+    // --- НОГИ ---
+    ctx.strokeStyle = '#2C3E50';       // Тёмно-синие штаны
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+
+    // Левая нога
+    ctx.beginPath();
+    ctx.moveTo(-3, bodyBottom);
+    ctx.lineTo(-3 + Math.sin(legSwing) * legLength, bodyBottom + Math.cos(legSwing) * legLength);
+    ctx.stroke();
+
+    // Правая нога
+    ctx.beginPath();
+    ctx.moveTo(3, bodyBottom);
+    ctx.lineTo(3 + Math.sin(-legSwing) * legLength, bodyBottom + Math.cos(-legSwing) * legLength);
+    ctx.stroke();
+
+    // Ботинки
+    ctx.fillStyle = '#3E2723';
+    const leftFootX = -3 + Math.sin(legSwing) * legLength;
+    const leftFootY = bodyBottom + Math.cos(legSwing) * legLength;
+    const rightFootX = 3 + Math.sin(-legSwing) * legLength;
+    const rightFootY = bodyBottom + Math.cos(-legSwing) * legLength;
+    ctx.beginPath();
+    ctx.ellipse(leftFootX, leftFootY, 3, 2, 0, 0, Math.PI * 2);
+    ctx.ellipse(rightFootX, rightFootY, 3, 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // --- РУКИ ---
+    ctx.strokeStyle = '#FFD3B6';       // Цвет кожи
+    ctx.lineWidth = 3;
+
+    // Левая рука
+    ctx.beginPath();
+    ctx.moveTo(-bodyWidth / 2, bodyTop + 3);
+    ctx.lineTo(-bodyWidth / 2 + Math.sin(-armSwing) * armLength, bodyTop + 3 + Math.cos(armSwing) * armLength);
+    ctx.stroke();
+
+    // Правая рука
+    ctx.beginPath();
+    ctx.moveTo(bodyWidth / 2, bodyTop + 3);
+    ctx.lineTo(bodyWidth / 2 + Math.sin(armSwing) * armLength, bodyTop + 3 + Math.cos(-armSwing) * armLength);
+    ctx.stroke();
+
+    // --- ТЕЛО (футболка) ---
+    ctx.fillStyle = '#E74C3C';         // Красная футболка
+    roundRect(ctx, -bodyWidth / 2, bodyTop, bodyWidth, bodyBottom - bodyTop, 3);
+    ctx.fill();
+    ctx.strokeStyle = '#C0392B';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // --- ГОЛОВА ---
+    // Лицо (кожа)
+    ctx.fillStyle = '#FFD3B6';
+    ctx.beginPath();
+    ctx.arc(0, headY, headRadius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#E8B89A';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Волосы
+    ctx.fillStyle = '#5D4037';
+    ctx.beginPath();
+    ctx.arc(0, headY - 1, headRadius, Math.PI, 0);
+    ctx.lineTo(headRadius, headY - 2);
+    ctx.arc(0, headY - 2, headRadius, 0, Math.PI, true);
+    ctx.closePath();
+    ctx.fill();
+
+    // --- ГЛАЗА ---
+    const eyeY = headY + 1;
+    const eyeOffsetX = 2.5;
+
+    const blink = (player.eyeBlink % 4) < 0.1;
+
+    if (!blink) {
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(-eyeOffsetX, eyeY, 1.8, 0, Math.PI * 2);
+        ctx.arc(eyeOffsetX, eyeY, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#000';
+        ctx.beginPath();
+        ctx.arc(-eyeOffsetX + 0.5, eyeY, 0.9, 0, Math.PI * 2);
+        ctx.arc(eyeOffsetX + 0.5, eyeY, 0.9, 0, Math.PI * 2);
+        ctx.fill();
+    } else {
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-eyeOffsetX - 1.5, eyeY);
+        ctx.lineTo(-eyeOffsetX + 1.5, eyeY);
+        ctx.moveTo(eyeOffsetX - 1.5, eyeY);
+        ctx.lineTo(eyeOffsetX + 1.5, eyeY);
+        ctx.stroke();
+    }
+
+    // --- РОТ (улыбка) ---
+    ctx.strokeStyle = '#8B4513';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, headY + 3.5, 2, 0.1 * Math.PI, 0.9 * Math.PI);
+    ctx.stroke();
+
+    // --- Румянец на щеках ---
+    ctx.fillStyle = 'rgba(255, 150, 150, 0.5)';
+    ctx.beginPath();
+    ctx.arc(-4, headY + 2.5, 1.5, 0, Math.PI * 2);
+    ctx.arc(4, headY + 2.5, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+}
+
+// Вспомогательная функция: скруглённый прямоугольник
+function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+}
+
+// ============================================
+// 🔁 ГЛАВНЫЙ ИГРОВОЙ ЦИКЛ
+// ============================================
+let lastTime = performance.now();
+
+function gameLoop(now) {
+    // Delta time в секундах — чтобы скорость не зависела от FPS
+    let dt = (now - lastTime) / 1000;
+    lastTime = now;
+
+    // Ограничиваем dt, чтобы при потере вкладки физика не "сломалась"
+    if (dt > 0.1) dt = 0.1;
+
+    update(dt);
+    draw();
+
+    requestAnimationFrame(gameLoop);
+}
+
+// ============================================
+// 🚀 ЗАПУСК ИГРЫ
+// ============================================
+window.addEventListener('resize', resizeCanvas);
+window.addEventListener('orientationchange', () => {
+    setTimeout(resizeCanvas, 100);
+});
+
+resizeCanvas();
+buildLevel();
+updateScore();
+requestAnimationFrame(gameLoop);
+
+</script>
+</body>
+</html>
